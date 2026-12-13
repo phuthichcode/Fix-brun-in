@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Screen Burn-in Fixer Pro | Công Cụ Sửa Lưu Ảnh Màn Hình</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: rgba(15, 23, 42, 0.88);
+      --border: rgba(255, 255, 255, 0.15);
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --danger: #ef4444;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body, html {
+      width: 100%;
+      height: 100%;
+      background-color: var(--bg);
+      color: var(--text);
+      overflow: hidden;
+      user-select: none;
+    }
+
+    #screenCanvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      z-index: 1;
+    }
+
+    #guiPanel {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 92%;
+      max-width: 440px;
+      background: var(--panel);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      z-index: 10;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+
+    #guiPanel.hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, -45%);
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+    }
+
+    .header h1 {
+      font-size: 1.2rem;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+
+    .badge {
+      background: rgba(239, 68, 68, 0.2);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      font-size: 0.72rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+
+    .warning-box {
+      background: rgba(245, 158, 11, 0.12);
+      border-left: 3px solid #f59e0b;
+      padding: 10px 12px;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      color: #fde68a;
+      margin-bottom: 18px;
+      line-height: 1.45;
+    }
+
+    .form-group {
+      margin-bottom: 16px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+      font-weight: 500;
+    }
+
+    select, input[type="number"] {
+      width: 100%;
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      outline: none;
+    }
+
+    select:focus, input[type="number"]:focus {
+      border-color: var(--primary);
+    }
+
+    .preset-timers {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .preset-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 6px 0;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .preset-btn:hover, .preset-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.85rem;
+      color: var(--text);
+      margin-top: 8px;
+      cursor: pointer;
+    }
+
+    .checkbox-row input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--primary);
+    }
+
+    .btn-start {
+      width: 100%;
+      background: var(--primary);
+      color: white;
+      border: none;
+      padding: 13px;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 6px;
+      transition: background 0.2s, transform 0.1s;
+    }
+
+    .btn-start:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-start:active {
+      transform: scale(0.98);
+    }
+
+    #hudOverlay {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      padding: 10px 18px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      z-index: 20;
+      transition: opacity 0.4s ease;
+    }
+
+    #hudOverlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    #hudOverlay.faded {
+      opacity: 0.18;
+    }
+
+    #hudOverlay.faded:hover {
+      opacity: 1;
+    }
+
+    #timerDisplay {
+      font-variant-numeric: tabular-nums;
+      font-weight: 700;
+      font-size: 1rem;
+      color: #38bdf8;
+    }
+
+    .btn-stop {
+      background: var(--danger);
+      color: white;
+      border: none;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <canvas id="screenCanvas"></canvas>
+
+  <div id="guiPanel">
+    <div class="header">
+      <h1>Screen Burn-in Fixer</h1>
+      <span class="badge">ULTRA MODE</span>
+    </div>
+
+    <div class="warning-box">
+      <strong>Cảnh báo nhấp nháy:</strong> Chế độ tần số cao phát ánh sáng chớp liên tục. Không nhìn trực tiếp quá lâu nếu bạn nhạy cảm với ánh sáng nhấp nháy. Hãy tăng độ sáng màn hình lên 80–100% khi chạy.
+    </div>
+
+    <div class="form-group">
+      <label for="modeSelect">Chọn chế độ kích thích điểm ảnh:</label>
+      <select id="modeSelect">
+        <option value="extreme_rgb">1. Cực mạnh: Đảo màu RGB + Trắng/Đen 60Hz (Khuyên dùng)</option>
+        <option value="pixel_noise">2. Nhiễu hạt TV siêu mịn (Pixel Static Noise)</option>
+        <option value="color_bars">3. Quét thanh màu RGB ngang/dọc tốc độ cao</option>
+        <option value="checkerboard">4. Bàn cờ đảo cực điểm ảnh (Pixel Inversion)</option>
+        <option value="pure_white">5. Xả trắng tinh khiết (OLED/LCD Wash)</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label for="minutesInput">Thời gian chạy (Phút):</label>
+      <input type="number" id="minutesInput" min="1" max="480" value="15">
+      <div class="preset-timers">
+        <button type="button" class="preset-btn" data-min="5">5 phút</button>
+        <button type="button" class="preset-btn active" data-min="15">15 phút</button>
+        <button type="button" class="preset-btn" data-min="30">30 phút</button>
+        <button type="button" class="preset-btn" data-min="60">60 phút</button>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="checkbox-row">
+        <input type="checkbox" id="fullscreenCheck" checked>
+        Tự động phóng toàn màn hình (Che thanh trạng thái)
+      </label>
+      <label class="checkbox-row">
+        <input type="checkbox" id="autoFadeHudCheck" checked>
+        Làm mờ thanh hẹn giờ sau 4 giây để tránh lưu ảnh mới
+      </label>
+    </div>
+
+    <button type="button" class="btn-start" id="startBtn">BẮT ĐẦU SỬA MÀN HÌNH</button>
+  </div>
+
+  <div id="hudOverlay" class="hidden">
+    <span id="modeLabel" style="font-size: 0.8rem; color: #cbd5e1;">Đang chạy...</span>
+    <span id="timerDisplay">15:00</span>
+    <button type="button" class="btn-stop" id="stopBtn">Dừng lại</button>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('screenCanvas');
+    const ctx = canvas.getContext('2d', { alpha: false });
+    const guiPanel = document.getElementById('guiPanel');
+    const hudOverlay = document.getElementById('hudOverlay');
+    const modeSelect = document.getElementById('modeSelect');
+    const minutesInput = document.getElementById('minutesInput');
+    const fullscreenCheck = document.getElementById('fullscreenCheck');
+    const autoFadeHudCheck = document.getElementById('autoFadeHudCheck');
+    const timerDisplay = document.getElementById('timerDisplay');
+    const modeLabel = document.getElementById('modeLabel');
+    const startBtn = document.getElementById('startBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const presetBtns = document.querySelectorAll('.preset-btn');
+
+    let isRunning = false;
+    let animationId = null;
+    let countdownInterval = null;
+    let hudFadeTimeout = null;
+    let wakeLock = null;
+    let frameCount = 0;
+    let remainingSeconds = 0;
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    presetBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        presetBtns.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        minutesInput.value = btn.dataset.min;
+      });
+    });
+
+    minutesInput.addEventListener('input', () => {
+      presetBtns.forEach(b => {
+        b.classList.toggle('active', b.dataset.min === minutesInput.value);
+      });
+    });
+
+    async function requestWakeLock() {
+      try {
+        if ('wakeLock' in navigator) {
+          wakeLock = await navigator.wakeLock.request('screen');
+        }
+      } catch (err) {
+        console.log('WakeLock không khả dụng:', err);
+      }
+    }
+
+    function releaseWakeLock() {
+      if (wakeLock !== null) {
+        wakeLock.release().then(() => { wakeLock = null; });
+      }
+    }
+
+    const extremeColors = ['#FF0000', '#00FF00', '#0000FF', '#FFFFFF', '#000000', '#FFFF00', '#00FFFF', '#FF00FF'];
+
+    let noiseCanvas = document.createElement('canvas');
+    let noiseCtx = noiseCanvas.getContext('2d');
+    noiseCanvas.width = 256;
+    noiseCanvas.height = 256;
+
+    function updateNoiseBuffer() {
+      const imgData = noiseCtx.createImageData(256, 256);
+      const data = imgData.data;
+      for (let i = 0; i < data.length; i += 4) {
+        data[i] = Math.random() > 0.5 ? 255 : 0;
+        data[i + 1] = Math.random() > 0.5 ? 255 : 0;
+        data[i + 2] = Math.random() > 0.5 ? 255 : 0;
+        data[i + 3] = 255;
+      }
+      noiseCtx.putImageData(imgData, 0, 0);
+    }
+
+    function renderLoop() {
+      if (!isRunning) return;
+      const mode = modeSelect.value;
+      const w = canvas.width;
+      const h = canvas.height;
+      frameCount++;
+
+      if (mode === 'extreme_rgb') {
+        ctx.fillStyle = extremeColors[frameCount % extremeColors.length];
+        ctx.fillRect(0, 0, w, h);
+      }
+      else if (mode === 'pixel_noise') {
+        updateNoiseBuffer();
+        const pattern = ctx.createPattern(noiseCanvas, 'repeat');
+        ctx.fillStyle = pattern;
+        ctx.save();
+        ctx.translate(Math.random() * 128, Math.random() * 128);
+        ctx.fillRect(-128, -128, w + 256, h + 256);
+        ctx.restore();
+      }
+      else if (mode === 'color_bars') {
+        const isHorizontal = Math.floor(frameCount / 60) % 2 === 0;
+        const barCount = 8;
+        if (isHorizontal) {
+          const barH = h / barCount;
+          for (let i = 0; i < barCount; i++) {
+            ctx.fillStyle = extremeColors[(i + frameCount) % extremeColors.length];
+            ctx.fillRect(0, i * barH, w, barH + 1);
+          }
+        } else {
+          const barW = w / barCount;
+          for (let i = 0; i < barCount; i++) {
+            ctx.fillStyle = extremeColors[(i + frameCount) % extremeColors.length];
+            ctx.fillRect(i * barW, 0, barW + 1, h);
+          }
+        }
+      }
+      else if (mode === 'checkerboard') {
+        const size = 16;
+        const invert = frameCount % 2 === 0;
+        for (let y = 0; y < h; y += size) {
+          for (let x = 0; x < w; x += size) {
+            const isEven = ((x / size) + (y / size)) % 2 === 0;
+            ctx.fillStyle = (isEven !== invert) ? '#FFFFFF' : '#000000';
+            ctx.fillRect(x, y, size, size);
+          }
+        }
+      }
+      else if (mode === 'pure_white') {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, w, h);
+      }
+
+      animationId = requestAnimationFrame(renderLoop);
+    }
+
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function startFixer() {
+      const mins = parseInt(minutesInput.value, 10);
+      if (isNaN(mins) || mins <= 0) {
+        alert('Vui lòng nhập số phút hợp lệ!');
+        return;
+      }
+
+      isRunning = true;
+      remainingSeconds = mins * 60;
+      timerDisplay.textContent = formatTime(remainingSeconds);
+      modeLabel.textContent = modeSelect.options[modeSelect.selectedIndex].text.split(':')[0];
+
+      guiPanel.classList.add('hidden');
+      hudOverlay.classList.remove('hidden', 'faded');
+
+      if (autoFadeHudCheck.checked) {
+        clearTimeout(hudFadeTimeout);
+        hudFadeTimeout = setTimeout(() => {
+          if (isRunning) hudOverlay.classList.add('faded');
+        }, 4000);
+      }
+
+      if (fullscreenCheck.checked && document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      }
+
+      requestWakeLock();
+      renderLoop();
+
+      countdownInterval = setInterval(() => {
+        remainingSeconds--;
+        timerDisplay.textContent = formatTime(remainingSeconds);
+
+        if (remainingSeconds <= 0) {
+          stopFixer(true);
+        }
+      }, 1000);
+    }
+
+    function stopFixer(isCompleted = false) {
+      isRunning = false;
+      cancelAnimationFrame(animationId);
+      clearInterval(countdownInterval);
+      clearTimeout(hudFadeTimeout);
+      releaseWakeLock();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
+
+      hudOverlay.classList.add('hidden');
+      guiPanel.classList.remove('hidden');
+
+      if (isCompleted) {
+        alert('Đã hoàn thành chu trình sửa lưu ảnh màn hình!');
+      }
+    }
+
+    startBtn.addEventListener('click', startFixer);
+    stopBtn.addEventListener('click', () => stopFixer(false));
+
+    canvas.addEventListener('click', () => {
+      if (!isRunning) return;
+      hudOverlay.classList.remove('faded');
+      if (autoFadeHudCheck.checked) {
+        clearTimeout(hudFadeTimeout);
+        hudFadeTimeout = setTimeout(() => {
+          if (isRunning) hudOverlay.classList.add('faded');
+        }, 4000);
+      }
+    });
+  </script>
+</body>
+</html>
